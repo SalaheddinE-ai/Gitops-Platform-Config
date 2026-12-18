@@ -8,7 +8,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/Holuphilix/Gitops-Platform-Config.git
+    repoURL: https://github.com/SalaheddinE-ai/Gitops-Platform-Config.git
     targetRevision: main
     path: overlays/dev
 
