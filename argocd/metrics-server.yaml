@@ -20,6 +20,9 @@ spec:
             cpu: 100m
             memory: 200Mi
 
+        args:
+          - --kubelet-insecure-tls
+
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
