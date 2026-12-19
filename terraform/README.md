@@ -33,6 +33,13 @@ Two stages are needed because the Kubernetes and Helm providers cannot connect t
 
 Prerequisites: Terraform ≥ 1.6, kind, Docker, Helm (to look up chart versions).
 
+> **Running several kind clusters on one host (e.g. under WSL2)** requires higher inotify limits, otherwise the new node's systemd fails to start (`could not find a log line that matches "Reached target .*Multi-User System.*"`). The default `max_user_instances=128` was the root cause observed on this lab:
+>
+> ```bash
+> sudo sysctl -w fs.inotify.max_user_instances=512 fs.inotify.max_user_watches=524288
+> printf 'fs.inotify.max_user_instances = 512\nfs.inotify.max_user_watches = 524288\n' | sudo tee /etc/sysctl.d/99-kind.conf
+> ```
+
 ```bash
 # Stage 1 – cluster
 cd terraform/environments/local/01-cluster
