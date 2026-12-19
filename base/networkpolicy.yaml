@@ -1,0 +1,60 @@
+# Zero-trust networking for the application namespaces (dev, staging, prod).
+# Verified on this cluster: kindnet enforces NetworkPolicies, and kubelet
+# health probes are not affected by ingress rules.
+
+# 1. Deny everything by default, in both directions.
+#    The application makes no outbound calls, so no egress is allowed at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# 2. Prometheus (monitoring namespace) may scrape /metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-scrape
+spec:
+  podSelector:
+    matchLabels:
+      app: sample-microservice
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: http
+          protocol: TCP
+---
+# 3. Explicitly approved client namespaces may call the API.
+#    A namespace opts in with the label:
+#      gitops-platform/sample-microservice-client=true
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-approved-clients
+spec:
+  podSelector:
+    matchLabels:
+      app: sample-microservice
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              gitops-platform/sample-microservice-client: "true"
+      ports:
+        - port: http
+          protocol: TCP
