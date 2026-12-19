@@ -1,0 +1,79 @@
+# Argo CD AppProjects: least privilege for deployments.
+# Replaces the built-in "default" project, which can deploy anything anywhere.
+
+# Platform components (monitoring, gateway, certificates, RBAC, CRDs).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Shared platform components managed by the platform team
+  sourceRepos:
+    - https://github.com/SalaheddinE-ai/Gitops-Platform-Config.git
+    - https://prometheus-community.github.io/helm-charts
+    - https://kubernetes-sigs.github.io/metrics-server/
+    - https://charts.jetstack.io
+    - https://traefik.github.io/charts
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+    - server: https://kubernetes.default.svc
+      namespace: kube-system
+    - server: https://kubernetes.default.svc
+      namespace: cert-manager
+    - server: https://kubernetes.default.svc
+      namespace: traefik
+    # RoleBindings for developers live in the application namespaces.
+    - server: https://kubernetes.default.svc
+      namespace: dev
+    - server: https://kubernetes.default.svc
+      namespace: staging
+    - server: https://kubernetes.default.svc
+      namespace: prod
+  # Platform components legitimately need cluster-scoped resources
+  # (CRDs, ClusterRoles, ClusterIssuers, GatewayClass, admission policies).
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+# Application workloads: only the GitOps repository, only the three
+# environment namespaces, only the resource kinds the app actually uses.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: apps
+  namespace: argocd
+spec:
+  description: sample-microservice in dev, staging and prod
+  sourceRepos:
+    - https://github.com/SalaheddinE-ai/Gitops-Platform-Config.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: dev
+    - server: https://kubernetes.default.svc
+      namespace: staging
+    - server: https://kubernetes.default.svc
+      namespace: prod
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  # Anything not listed (Roles, RoleBindings, Secrets, ...) is refused:
+  # an application cannot grant itself privileges.
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: apps
+      kind: Deployment
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: monitoring.coreos.com
+      kind: ServiceMonitor
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute

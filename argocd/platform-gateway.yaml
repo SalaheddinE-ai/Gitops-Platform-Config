@@ -4,13 +4,16 @@ metadata:
   name: platform-gateway
   namespace: argocd
 spec:
-  project: default
+  project: platform
   source:
     repoURL: https://github.com/SalaheddinE-ai/Gitops-Platform-Config.git
     targetRevision: main
     path: platform/gateway
   destination:
     server: https://kubernetes.default.svc
+    # Resources are cluster-scoped or carry their own namespace; set
+    # explicitly so the destination matches the AppProject.
+    namespace: traefik
   syncPolicy:
     automated:
       prune: true

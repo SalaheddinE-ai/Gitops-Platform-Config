@@ -5,7 +5,7 @@ metadata:
   namespace: argocd
 
 spec:
-  project: default
+  project: platform
 
   source:
     repoURL: https://prometheus-community.github.io/helm-charts

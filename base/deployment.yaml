@@ -22,6 +22,7 @@ spec:
         app: sample-microservice
 
     spec:
+      serviceAccountName: sample-microservice
       # The app never calls the Kubernetes API: do not mount a token.
       automountServiceAccountToken: false
 
