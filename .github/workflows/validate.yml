@@ -54,7 +54,7 @@ jobs:
       - name: Render and validate Kustomize targets
         run: |
           set -euo pipefail
-          for target in overlays/dev overlays/staging overlays/prod monitoring/dashboards; do
+          for target in overlays/dev overlays/staging overlays/prod monitoring/dashboards platform/gateway; do
             echo "::group::${target}"
             kubectl kustomize "${target}" \
               | kubeconform -strict -summary \
