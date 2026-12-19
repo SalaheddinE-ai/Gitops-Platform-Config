@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars and fill in the chart versions:
+#   helm repo add argo https://argoproj.github.io/argo-helm && helm repo update
+#   helm search repo argo/argo-cd ; helm search repo argo/argocd-apps
+argocd_chart_version      = "X.Y.Z"
+argocd_apps_chart_version = "X.Y.Z"
+
+# false = install Argo CD only (light test)
+# true  = Argo CD then deploys the full platform from Git (needs more RAM)
+enable_root_app = false
+
+# grafana_admin_password = "set-me-or-leave-commented-to-generate"
