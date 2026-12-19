@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://traefik.github.io/charts
+    chart: traefik
+    targetRevision: 43.3.1
+    helm:
+      releaseName: traefik
+      valuesObject:
+        providers:
+          # Gateway API controller only (ingress-nginx is retired; Ingress is not used).
+          kubernetesGateway:
+            enabled: true
+          kubernetesIngress:
+            enabled: false
+          kubernetesCRD:
+            enabled: false
+        gatewayClass:
+          enabled: true
+          name: traefik
+        # The Gateway itself is declared in platform/gateway.
+        gateway:
+          enabled: false
+        ingressRoute:
+          dashboard:
+            enabled: false
+        service:
+          # No cloud load balancer on kind: reached through kubectl port-forward.
+          type: ClusterIP
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {memory: 256Mi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        # Opt-in to the sample-microservice NetworkPolicy (allow-approved-clients).
+        gitops-platform/sample-microservice-client: "true"
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,47 @@
+# TLS certificate for every environment hostname, signed by the local CA
+# and renewed automatically by cert-manager.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: platform-gateway-tls
+  namespace: traefik
+spec:
+  secretName: platform-gateway-tls
+  duration: 2160h # 90 days
+  renewBefore: 360h # 15 days
+  dnsNames:
+    - app.localhost
+    - staging.app.localhost
+    - dev.app.localhost
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: local-ca
+---
+# Single HTTPS entry point for the platform (Gateway API).
+# Only namespaces labelled gitops-platform/gateway-access=true may attach routes.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: platform
+  namespace: traefik
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 8443 # Traefik "websecure" entrypoint
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: platform-gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gitops-platform/gateway-access: "true"
