@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sample-microservice
+  labels:
+    app.kubernetes.io/name: sample-microservice
+spec:
+  selector:
+    matchLabels:
+      app: sample-microservice
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
