@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sample-microservice
+  labels:
+    app: sample-microservice
+spec:
+  # Voluntary disruptions (node drain, cluster upgrade) may remove at most
+  # one pod at a time, so the service always keeps serving traffic.
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: sample-microservice

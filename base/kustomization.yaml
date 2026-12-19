@@ -5,3 +5,5 @@ resources:
   - deployment.yaml
   - service.yaml
   - servicemonitor.yaml
+  - pdb.yaml
+  - hpa.yaml
