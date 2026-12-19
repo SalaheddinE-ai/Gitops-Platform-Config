@@ -45,7 +45,7 @@ jobs:
       - name: Install kubeconform
         run: |
           set -euo pipefail
-          curl -sSLo /tmp/kubeconform.tar.gz \
+          curl --proto "=https" --tlsv1.2 -sSLo /tmp/kubeconform.tar.gz \
             "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
           echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tar.gz" | sha256sum --check --strict
           sudo tar xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
