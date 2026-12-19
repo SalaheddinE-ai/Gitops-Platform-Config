@@ -119,6 +119,17 @@ Render an environment locally without applying it:
 kubectl kustomize overlays/prod
 ```
 
+## What I built
+
+Compared with the original project this repo started from (`holuphilix/sample-microservice:latest` from Docker Hub, minimal Deployment):
+
+- Image pinned by **GHCR digest**, updated only through pull requests opened by the application pipeline.
+- Deployment hardened with startup / readiness / liveness probes, resource requests and limits, and a zero-downtime rolling-update strategy.
+- ArgoCD Applications for dev, staging and prod pointed to my own repositories.
+- **kube-prometheus-stack** declared as an ArgoCD Application, with persistent storage, retention, resource limits and Grafana credentials from a Secret.
+- **metrics-server** added, with the KIND kubelet TLS fix.
+- **ServiceMonitor** added so Prometheus scrapes the microservice in every environment.
+
 ## Author
 
 **Salaheddine ES-AISSI ELISMAILI** – Engineering student, ENSA El Jadida
