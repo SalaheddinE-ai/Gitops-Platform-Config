@@ -55,6 +55,6 @@ resource "terraform_data" "cluster" {
   provisioner "local-exec" {
     when        = destroy
     interpreter = ["/bin/bash", "-c"]
-    command     = "kind delete cluster --name '${self.input.name}' --kubeconfig '${self.input.kubeconfig}'"
+    command     = "kind delete cluster --name '${self.input.name}' --kubeconfig '${self.input.kubeconfig}' && rm -f '${self.input.kubeconfig}'"
   }
 }
