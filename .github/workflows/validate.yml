@@ -70,15 +70,17 @@ jobs:
             -schema-location "${CRD_SCHEMAS}" \
             argocd/
 
-      - name: Check environment replica counts
+      - name: Check autoscaling bounds per environment
         run: |
           set -euo pipefail
-          for env in dev:2 staging:2 prod:3; do
-            name="${env%%:*}"; expected="${env##*:}"
-            actual=$(kubectl kustomize "overlays/${name}" \
-              | yq 'select(.kind == "Deployment") | .spec.replicas')
-            echo "${name}: replicas=${actual} (expected ${expected})"
-            test "${actual}" = "${expected}"
+          for env in dev:2:4 staging:2:4 prod:3:6; do
+            name="${env%%:*}"; bounds="${env#*:}"
+            out=$(kubectl kustomize "overlays/${name}")
+            actual=$(echo "${out}" | yq -o=json 'select(.kind == "HorizontalPodAutoscaler")' | jq -r '"\(.spec.minReplicas):\(.spec.maxReplicas)"')
+            replicas=$(echo "${out}" | yq 'select(.kind == "Deployment") | .spec.replicas')
+            echo "${name}: hpa=${actual} (expected ${bounds}), deployment.replicas=${replicas} (expected null)"
+            test "${actual}" = "${bounds}"
+            test "${replicas}" = "null"
           done
 
       - name: Check the image is pinned by digest
