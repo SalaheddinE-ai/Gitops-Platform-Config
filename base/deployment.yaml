@@ -21,6 +21,18 @@ spec:
         app: sample-microservice
 
     spec:
+      # The app never calls the Kubernetes API: do not mount a token.
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        # Numeric IDs are required for runAsNonRoot verification
+        # (the image declares USER node, i.e. 1000:1000).
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
       containers:
         - name: sample-microservice
           image: ghcr.io/salaheddine-ai/sample-microservice@sha256:a9456d37a6615c5edec14e9d3b3f00ae75aa9c315f6039d46ae293d6058c9815
@@ -61,3 +73,19 @@ spec:
             limits:
               cpu: "500m"
               memory: "256Mi"
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
+      volumes:
+        # Writable scratch space, since the root filesystem is read-only.
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
