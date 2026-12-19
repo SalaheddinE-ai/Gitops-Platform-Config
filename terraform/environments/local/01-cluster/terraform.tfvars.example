@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and adjust. terraform.tfvars is git-ignored.
+
+# Separate test cluster: never point this at the existing gitops-lab cluster.
+cluster_name    = "gitops-tf"
+worker_count    = 0 # single node keeps RAM usage low next to gitops-lab
+kubeconfig_path = "~/.kube/kind-gitops-tf"
+
+# node_image = "kindest/node:v1.37.0"
