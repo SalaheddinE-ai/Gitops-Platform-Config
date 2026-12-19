@@ -7,3 +7,4 @@ resources:
   - servicemonitor.yaml
   - pdb.yaml
   - hpa.yaml
+  - networkpolicy.yaml
