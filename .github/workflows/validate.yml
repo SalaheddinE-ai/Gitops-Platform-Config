@@ -1,0 +1,125 @@
+name: Validate GitOps Repository
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUBECONFORM_VERSION: v0.8.0
+  CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
+jobs:
+  yaml-lint:
+    name: YAML lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install yamllint
+        run: pipx install yamllint
+
+      - name: Run yamllint
+        run: yamllint --format github .
+
+  kubernetes-manifests:
+    name: Kustomize build + kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Render and validate Kustomize targets
+        run: |
+          set -euo pipefail
+          for target in overlays/dev overlays/staging overlays/prod monitoring/dashboards; do
+            echo "::group::${target}"
+            kubectl kustomize "${target}" \
+              | kubeconform -strict -summary \
+                  -schema-location default \
+                  -schema-location "${CRD_SCHEMAS}" -
+            echo "::endgroup::"
+          done
+
+      - name: Validate Argo CD Applications
+        run: |
+          kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location "${CRD_SCHEMAS}" \
+            argocd/
+
+      - name: Check environment replica counts
+        run: |
+          set -euo pipefail
+          for env in dev:2 staging:2 prod:3; do
+            name="${env%%:*}"; expected="${env##*:}"
+            actual=$(kubectl kustomize "overlays/${name}" \
+              | yq 'select(.kind == "Deployment") | .spec.replicas')
+            echo "${name}: replicas=${actual} (expected ${expected})"
+            test "${actual}" = "${expected}"
+          done
+
+      - name: Check the image is pinned by digest
+        run: |
+          grep -Eq 'image: ghcr\.io/salaheddine-ai/sample-microservice@sha256:[a-f0-9]{64}$' base/deployment.yaml \
+            || { echo "::error file=base/deployment.yaml::image must be pinned by sha256 digest"; exit 1; }
+
+  grafana-dashboards:
+    name: Grafana dashboards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate dashboard JSON
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          errors = 0
+          for path in pathlib.Path("monitoring/dashboards").glob("*.json"):
+              d = json.loads(path.read_text())
+              for key in ("uid", "title", "panels"):
+                  if key not in d:
+                      print(f"::error file={path}::missing '{key}'"); errors += 1
+              print(f"{path}: uid={d.get('uid')} panels={len(d.get('panels', []))} refresh={d.get('refresh')}")
+          sys.exit(1 if errors else 0)
+          PY
+
+  terraform:
+    name: Terraform (${{ matrix.stack }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [01-cluster, 02-bootstrap]
+    defaults:
+      run:
+        working-directory: terraform/environments/local/${{ matrix.stack }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff ../../..
+
+      - name: terraform init (no backend)
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: terraform validate
+        run: terraform validate
