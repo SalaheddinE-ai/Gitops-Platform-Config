@@ -9,3 +9,4 @@ resources:
 
 patches:
   - path: hpa-patch.yaml
+  - path: httproute-patch.yaml

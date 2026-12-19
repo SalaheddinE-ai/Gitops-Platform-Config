@@ -8,3 +8,4 @@ resources:
   - pdb.yaml
   - hpa.yaml
   - networkpolicy.yaml
+  - httproute.yaml
