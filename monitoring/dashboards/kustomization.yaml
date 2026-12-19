@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+# Each JSON file becomes a ConfigMap labelled grafana_dashboard=1.
+# The Grafana sidecar (kube-prometheus-stack) watches this label in the
+# monitoring namespace and loads the dashboards automatically.
+configMapGenerator:
+  - name: grafana-dashboard-microservice-observability
+    files:
+      - microservice-observability.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: gitops-platform
