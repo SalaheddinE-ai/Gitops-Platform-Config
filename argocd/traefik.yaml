@@ -30,8 +30,9 @@ spec:
           dashboard:
             enabled: false
         service:
-          # No cloud load balancer on kind: reached through kubectl port-forward.
-          type: ClusterIP
+          spec:
+            # No cloud load balancer on kind: reached through kubectl port-forward.
+            type: ClusterIP
         resources:
           requests: {cpu: 50m, memory: 64Mi}
           limits: {memory: 256Mi}
