@@ -20,6 +20,18 @@ variable "monitoring_namespace" {
   default     = "monitoring"
 }
 
+variable "create_grafana_secret" {
+  description = "Create the grafana-admin Secret from Terraform. Keep false when the sealed Secret from platform/secrets is used (the default), otherwise both would manage the same Secret."
+  type        = bool
+  default     = false
+}
+
+variable "sealed_secrets_key_file" {
+  description = "Path to the Sealed Secrets controller key backup (kubectl get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active -o yaml). Restored before Argo CD so sealed secrets in Git can be decrypted. Null = a new key is generated."
+  type        = string
+  default     = null
+}
+
 variable "grafana_admin_user" {
   description = "Grafana admin user name."
   type        = string

@@ -26,6 +26,18 @@ variable "gitops_revision" {
   default     = "main"
 }
 
+variable "create_grafana_secret" {
+  description = "Create grafana-admin from Terraform instead of the sealed Secret in Git."
+  type        = bool
+  default     = false
+}
+
+variable "sealed_secrets_key_file" {
+  description = "Sealed Secrets key backup to restore (disaster recovery). Null = new key."
+  type        = string
+  default     = null
+}
+
 variable "grafana_admin_password" {
   description = "Grafana admin password. Null = randomly generated and stored in state."
   type        = string

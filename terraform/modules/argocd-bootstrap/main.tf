@@ -4,8 +4,45 @@
 # Terraform never manages a resource that Argo CD manages.
 
 locals {
-  argo_repo        = "https://argoproj.github.io/argo-helm"
-  grafana_password = coalesce(var.grafana_admin_password, random_password.grafana.result)
+  argo_repo = "https://argoproj.github.io/argo-helm"
+
+  grafana_password = (
+    var.create_grafana_secret
+    ? coalesce(var.grafana_admin_password, random_password.grafana[0].result)
+    : null
+  )
+
+  # Backup file is a List returned by kubectl; the first item is the key Secret.
+  sealed_key = (
+    var.sealed_secrets_key_file == null
+    ? null
+    : yamldecode(file(pathexpand(var.sealed_secrets_key_file))).items[0]
+  )
+}
+
+# --- Disaster recovery: restore the Sealed Secrets key --------------------
+# Must exist before the controller starts (deployed later by Argo CD), so
+# that the SealedSecrets stored in Git can be decrypted on a new cluster.
+
+resource "kubernetes_secret_v1" "sealed_secrets_key" {
+  count = var.sealed_secrets_key_file == null ? 0 : 1
+
+  metadata {
+    name      = "sealed-secrets-key-restored"
+    namespace = "kube-system"
+    labels = {
+      "sealedsecrets.bitnami.com/sealed-secrets-key" = "active"
+      "app.kubernetes.io/managed-by"                 = "terraform"
+    }
+  }
+
+  type = "kubernetes.io/tls"
+
+  # Values in the backup are already base64-encoded.
+  binary_data = {
+    "tls.crt" = local.sealed_key.data["tls.crt"]
+    "tls.key" = local.sealed_key.data["tls.key"]
+  }
 }
 
 # --- Argo CD ---------------------------------------------------------------
@@ -28,9 +65,12 @@ resource "helm_release" "argocd" {
   })]
 }
 
-# --- Grafana admin credentials (consumed by kube-prometheus-stack) ----------
+# --- Grafana admin credentials (optional) -----------------------------------
+# By default the Secret comes from Git (platform/secrets, SealedSecret).
 
 resource "random_password" "grafana" {
+  count = var.create_grafana_secret ? 1 : 0
+
   length  = 24
   special = false
 }
@@ -45,6 +85,8 @@ resource "kubernetes_namespace_v1" "monitoring" {
 }
 
 resource "kubernetes_secret_v1" "grafana_admin" {
+  count = var.create_grafana_secret ? 1 : 0
+
   metadata {
     name      = "grafana-admin"
     namespace = kubernetes_namespace_v1.monitoring.metadata[0].name
@@ -95,6 +137,10 @@ resource "helm_release" "root_app" {
     }
   })]
 
-  # The monitoring stack expects the Grafana Secret before its first sync.
-  depends_on = [helm_release.argocd, kubernetes_secret_v1.grafana_admin]
+  # The key and the Grafana Secret (if any) must exist before the first sync.
+  depends_on = [
+    helm_release.argocd,
+    kubernetes_secret_v1.grafana_admin,
+    kubernetes_secret_v1.sealed_secrets_key,
+  ]
 }
