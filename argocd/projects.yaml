@@ -15,6 +15,7 @@ spec:
     - https://kubernetes-sigs.github.io/metrics-server/
     - https://charts.jetstack.io
     - https://traefik.github.io/charts
+    - https://bitnami-labs.github.io/sealed-secrets
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
