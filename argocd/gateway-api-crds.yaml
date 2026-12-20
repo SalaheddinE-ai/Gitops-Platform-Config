@@ -4,7 +4,7 @@ metadata:
   name: gateway-api-crds
   namespace: argocd
 spec:
-  project: default
+  project: platform
   source:
     # Kustomization in this repo that pulls the official release manifest
     # (cloning the whole gateway-api repository timed out in the repo-server).
@@ -13,6 +13,9 @@ spec:
     path: platform/gateway-api-crds
   destination:
     server: https://kubernetes.default.svc
+    # Resources are cluster-scoped or carry their own namespace; set
+    # explicitly so the destination matches the AppProject.
+    namespace: kube-system
   syncPolicy:
     automated:
       # Never prune CRDs automatically: deleting one deletes every route.
