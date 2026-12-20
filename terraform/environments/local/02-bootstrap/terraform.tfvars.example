@@ -8,4 +8,10 @@ argocd_apps_chart_version = "X.Y.Z"
 # true  = Argo CD then deploys the full platform from Git (needs more RAM)
 enable_root_app = false
 
+# Disaster recovery: restore the Sealed Secrets key so the SealedSecrets in Git
+# (e.g. grafana-admin) can be decrypted. Keep this file OUTSIDE the repository.
+# sealed_secrets_key_file = "~/.gitops-lab-backup/sealed-secrets-master-key.yaml"
+
+# Only for a cluster that does not use platform/secrets:
+# create_grafana_secret  = true
 # grafana_admin_password = "set-me-or-leave-commented-to-generate"

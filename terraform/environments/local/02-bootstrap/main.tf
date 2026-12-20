@@ -34,4 +34,6 @@ module "argocd_bootstrap" {
   gitops_repo_url           = var.gitops_repo_url
   gitops_revision           = var.gitops_revision
   grafana_admin_password    = var.grafana_admin_password
+  create_grafana_secret     = var.create_grafana_secret
+  sealed_secrets_key_file   = var.sealed_secrets_key_file
 }
