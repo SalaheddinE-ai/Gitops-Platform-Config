@@ -1,0 +1,62 @@
+# Only images signed by this project's CI, with a signed SBOM, may run in the
+# application namespaces.
+#
+# Trust is bound to an identity, not to a key: the certificate issued by
+# Sigstore must say "GitHub Actions, workflow ci.yml, branch main of
+# SalaheddinE-ai/sample-microservice". An image built anywhere else (a laptop,
+# a fork, another branch) has no such signature and is refused.
+#
+# Rollout: Audit first (violations only appear in PolicyReports), then Deny
+# once the running image is signed. See docs/supply-chain.md.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-sample-microservice-signature
+  annotations:
+    policies.kyverno.io/title: Verify image signature and SBOM attestation
+    policies.kyverno.io/severity: high
+spec:
+  validationActions:
+    - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    # Signature checks call GHCR and Sigstore; the lab network is slow.
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["dev", "staging", "prod"]
+  matchImageReferences:
+    - glob: "ghcr.io/salaheddine-ai/sample-microservice*"
+  validationConfigurations:
+    # Manifests already pin digests (the CI writes them); require that.
+    mutateDigest: false
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: github-actions
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/SalaheddinE-ai/sample-microservice/\.github/workflows/ci\.yml@refs/heads/main$'
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://cyclonedx.org/bom
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors["github-actions"]])).all(e, e > 0)
+      message: >-
+        image is not signed by the sample-microservice CI (ci.yml on main)
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors["github-actions"]])).all(e, e > 0)
+      message: >-
+        image has no CycloneDX SBOM attestation signed by the sample-microservice CI

@@ -17,6 +17,7 @@ spec:
     - https://traefik.github.io/charts
     - https://bitnami.github.io/sealed-secrets
     - https://grafana.github.io/helm-charts
+    - https://kyverno.github.io/kyverno/
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
@@ -26,6 +27,8 @@ spec:
       namespace: cert-manager
     - server: https://kubernetes.default.svc
       namespace: traefik
+    - server: https://kubernetes.default.svc
+      namespace: kyverno
     # RoleBindings for developers live in the application namespaces.
     - server: https://kubernetes.default.svc
       namespace: dev
