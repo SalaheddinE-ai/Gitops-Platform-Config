@@ -135,4 +135,4 @@ kubectl -n argocd patch application <name> --type merge -p '{"operation":{"sync"
 |---|---|---|---|---|
 | 2026-12-21 | Second single-node cluster next to `gitops-lab` | Partial: Argo CD rebuilt all 14 Applications and the restored key decrypted `grafana-admin`; the single node was then overloaded | n/a | Found the three issues in Troubleshooting; led to rebuilding in place with 3 nodes |
 | 2026-12-21 | `gitops-lab` deleted → rebuilt by Terraform (3 nodes), cold image cache | **Passed**: 14/14 Applications Synced/Healthy, `grafana-admin` decrypted with the restored key | ≈ 2 h 15 min (cluster 52 s; the rest is the first download of ~1 GB of images at ≈ 0.2 MB/s) | Three Applications needed a manual sync because of creation order, fixed since by retries with backoff |
-| _to be filled_ | Same rebuild, warm image cache | | | Target: RTO < 30 min |
+| 2026-12-21 | Same rebuild, warm image cache | **Passed**: 14/14 Applications Synced/Healthy | **≈ 17 min** (Terraform 4 min 05 s: cluster 59 s, Argo CD 2 min 31 s; Argo CD sync ≈ 13 min) | Target RTO < 30 min met |
