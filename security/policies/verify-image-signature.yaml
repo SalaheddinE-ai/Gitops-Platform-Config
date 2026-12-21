@@ -46,7 +46,9 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subjectRegExp: '^https://github\.com/SalaheddinE-ai/sample-microservice/\.github/workflows/ci\.yml@refs/heads/main$'
+              # Exact repository name as GitHub reports it in the OIDC token
+              # (capitals included); the registry path is always lowercase.
+              subjectRegExp: '^https://github\.com/SalaheddinE-ai/Sample-Microservice/\.github/workflows/ci\.yml@refs/heads/main$'
   attestations:
     - name: sbom
       intoto:
