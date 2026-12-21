@@ -1,0 +1,30 @@
+# AWS cluster (k3s on EC2, Phase 8): the same repository, a smaller selection.
+# Three t3.small nodes (2 GB each) cannot host the monitoring, logging and
+# policy stacks, so only the application and what its manifests need are
+# deployed. The Application files are reused from argocd/ unchanged.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-workloads
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SalaheddinE-ai/Gitops-Platform-Config.git
+    targetRevision: main
+    path: argocd
+    directory:
+      include: "{projects.yaml,gateway-api-crds.yaml,sample-microservice.yaml,staging-microservice.yaml,prod-microservice.yaml}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 20s
+        factor: 2
+        maxDuration: 5m
