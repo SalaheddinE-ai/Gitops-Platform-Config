@@ -66,6 +66,9 @@ resource "helm_release" "argocd" {
   values = [yamlencode({
     dex           = { enabled = false }
     notifications = { enabled = false }
+    # Metrics Service only: the ServiceMonitor lives in Git (monitoring/rules)
+    # because its CRD does not exist yet when Argo CD is installed.
+    controller = { metrics = { enabled = true } }
   })]
 }
 

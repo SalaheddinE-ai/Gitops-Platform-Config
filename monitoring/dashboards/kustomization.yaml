@@ -15,3 +15,11 @@ configMapGenerator:
       labels:
         grafana_dashboard: "1"
         app.kubernetes.io/part-of: gitops-platform
+  - name: grafana-dashboard-sample-microservice-slo
+    files:
+      - sample-microservice-slo.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: gitops-platform

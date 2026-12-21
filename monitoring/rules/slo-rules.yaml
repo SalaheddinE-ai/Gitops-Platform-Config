@@ -1,0 +1,150 @@
+# SLIs and burn-rate alerts for sample-microservice (see docs/slo.md).
+# The label "release: monitoring" is required: the Prometheus of the
+# kube-prometheus-stack release "monitoring" only loads rules carrying it.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sample-microservice-slo
+  namespace: monitoring
+  labels:
+    release: monitoring
+    app.kubernetes.io/part-of: gitops-platform
+spec:
+  groups:
+    - name: slo-recording.sample-microservice
+      interval: 30s
+      rules:
+      - record: slo:sli_error:ratio_rate5m
+        expr: |
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health",status=~"5.."}[5m]))
+          /
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health"}[5m]))
+      - record: slo:sli_error:ratio_rate30m
+        expr: |
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health",status=~"5.."}[30m]))
+          /
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health"}[30m]))
+      - record: slo:sli_error:ratio_rate1h
+        expr: |
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health",status=~"5.."}[1h]))
+          /
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health"}[1h]))
+      - record: slo:sli_error:ratio_rate6h
+        expr: |
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health",status=~"5.."}[6h]))
+          /
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health"}[6h]))
+      - record: slo:sli_error:ratio_rate3d
+        expr: |
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health",status=~"5.."}[3d]))
+          /
+          sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health"}[3d]))
+      - record: slo:sli_latency_bad:ratio_rate5m
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="sample-microservice",route!~"/metrics|/health",le="0.3"}[5m]))
+            /
+            sum by (namespace) (rate(http_request_duration_seconds_count{job="sample-microservice",route!~"/metrics|/health"}[5m]))
+          )
+      - record: slo:sli_latency_bad:ratio_rate30m
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="sample-microservice",route!~"/metrics|/health",le="0.3"}[30m]))
+            /
+            sum by (namespace) (rate(http_request_duration_seconds_count{job="sample-microservice",route!~"/metrics|/health"}[30m]))
+          )
+      - record: slo:sli_latency_bad:ratio_rate1h
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="sample-microservice",route!~"/metrics|/health",le="0.3"}[1h]))
+            /
+            sum by (namespace) (rate(http_request_duration_seconds_count{job="sample-microservice",route!~"/metrics|/health"}[1h]))
+          )
+      - record: slo:sli_latency_bad:ratio_rate6h
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="sample-microservice",route!~"/metrics|/health",le="0.3"}[6h]))
+            /
+            sum by (namespace) (rate(http_request_duration_seconds_count{job="sample-microservice",route!~"/metrics|/health"}[6h]))
+          )
+      - record: slo:sli_latency_bad:ratio_rate3d
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="sample-microservice",route!~"/metrics|/health",le="0.3"}[3d]))
+            /
+            sum by (namespace) (rate(http_request_duration_seconds_count{job="sample-microservice",route!~"/metrics|/health"}[3d]))
+          )
+      - record: slo:http_request_duration_seconds:p95_rate5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (namespace, le) (rate(http_request_duration_seconds_bucket{job="sample-microservice",route!~"/metrics|/health"}[5m])))
+      - record: slo:http_requests:rate5m
+        expr: sum by (namespace) (rate(http_requests_total{job="sample-microservice",route!~"/metrics|/health"}[5m]))
+
+    - name: slo-alerts.sample-microservice
+      rules:
+      - alert: SLOAvailabilityFastBurn
+        expr: |
+          slo:sli_error:ratio_rate1h > 0.072
+          and
+          slo:sli_error:ratio_rate5m > 0.072
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Availability SLO of sample-microservice is burning 14.4x too fast in {{ $labels.namespace }}"
+          description: "{{ $value | humanizePercentage }} of requests are bad over 1h (threshold 7.2 %, still above it over 5m). At this rate 2 % of the 28-day error budget is used in 1h."
+          runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#sloavailabilityfastburn
+      - alert: SLOAvailabilityMediumBurn
+        expr: |
+          slo:sli_error:ratio_rate6h > 0.03
+          and
+          slo:sli_error:ratio_rate30m > 0.03
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Availability SLO of sample-microservice is burning 6x too fast in {{ $labels.namespace }}"
+          description: "{{ $value | humanizePercentage }} of requests are bad over 6h (threshold 3 %, still above it over 30m). At this rate 5 % of the 28-day error budget is used in 6h."
+          runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#sloavailabilitymediumburn
+      - alert: SLOAvailabilitySlowBurn
+        expr: |
+          slo:sli_error:ratio_rate3d > 0.005
+          and
+          slo:sli_error:ratio_rate6h > 0.005
+        for: 2m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "Availability SLO of sample-microservice is burning 1x too fast in {{ $labels.namespace }}"
+          description: "{{ $value | humanizePercentage }} of requests are bad over 3d (threshold 0.5 %, still above it over 6h). At this rate 10 % of the 28-day error budget is used in 3d."
+          runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#sloavailabilityslowburn
+      - alert: SLOLatencyFastBurn
+        expr: |
+          slo:sli_latency_bad:ratio_rate1h > 0.72
+          and
+          slo:sli_latency_bad:ratio_rate5m > 0.72
+        for: 2m
+        labels:
+          severity: critical
+          slo: latency
+        annotations:
+          summary: "Latency SLO of sample-microservice is burning 14.4x too fast in {{ $labels.namespace }}"
+          description: "{{ $value | humanizePercentage }} of requests are bad over 1h (threshold 72 %, still above it over 5m). At this rate 2 % of the 28-day error budget is used in 1h."
+          runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#slolatencyfastburn
+      - alert: SLOLatencySlowBurn
+        expr: |
+          slo:sli_latency_bad:ratio_rate6h > 0.3
+          and
+          slo:sli_latency_bad:ratio_rate30m > 0.3
+        for: 2m
+        labels:
+          severity: warning
+          slo: latency
+        annotations:
+          summary: "Latency SLO of sample-microservice is burning 6x too fast in {{ $labels.namespace }}"
+          description: "{{ $value | humanizePercentage }} of requests are bad over 6h (threshold 30 %, still above it over 30m). At this rate 5 % of the 28-day error budget is used in 6h."
+          runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#slolatencyslowburn

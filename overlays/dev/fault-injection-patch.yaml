@@ -1,0 +1,14 @@
+# Enables /simulate/error in dev only, for the alerting demo
+# (docs/runbook-alerts.md). staging and prod never expose it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-microservice
+spec:
+  template:
+    spec:
+      containers:
+        - name: sample-microservice
+          env:
+            - name: FAULT_INJECTION
+              value: "true"
