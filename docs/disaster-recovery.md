@@ -113,6 +113,16 @@ kubectl -n monitoring annotate sealedsecret grafana-admin retry="$(date +%s)" --
 If the error remains, the backup does not contain the key that sealed the
 secret: take a new backup from the original cluster.
 
+### Applications fail on an empty cluster (order of creation)
+
+On a cluster built incrementally, every dependency already existed. On an empty
+cluster Argo CD syncs all Applications at once and some fail first:
+`namespaces "monitoring" not found` (dashboards, secrets), `namespaces "dev" not
+found` (RBAC) and `monitoring.coreos.com/v1` not found (ServiceMonitor CRD not
+installed yet). Every Application now retries 10 times with exponential backoff
+(20 s to 5 min), and the two apps that deploy into `monitoring` create it. The
+platform converges without manual action.
+
 ### Argo CD sync stopped after 5 retries
 
 ```bash
