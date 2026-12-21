@@ -58,7 +58,9 @@ resource "helm_release" "argocd" {
   create_namespace = true
 
   wait    = true
-  timeout = 600
+  # First pull of the Argo CD image (221 MB) can take ~8 min on a slow link;
+  # the pre-install hook waits for it. Later rebuilds hit the image cache.
+  timeout = 1800
 
   # Lean footprint for a laptop cluster: no SSO (Dex) and no notifications controller.
   values = [yamlencode({
