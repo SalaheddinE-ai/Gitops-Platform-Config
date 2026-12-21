@@ -37,7 +37,7 @@ spec:
 
       containers:
         - name: sample-microservice
-          image: ghcr.io/salaheddine-ai/sample-microservice@sha256:185e5f4de315178f204982f951e3548e6b69caf26910559c56eba0044f6244bc
+          image: ghcr.io/salaheddine-ai/sample-microservice@sha256:b44c96faa09093ba5e66d476fb5cc62c4f684c6a583a88ff2d6111dace13e5df
           imagePullPolicy: Always
 
           ports:
