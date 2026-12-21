@@ -77,30 +77,40 @@ certificate carries the repository name exactly as GitHub stores it, while
 GHCR always lowercases image paths. The policy now uses the exact name. Audit
 mode caught it before it could block a deployment.
 
-## Demo
+## Demo: three admission layers
+
+The application namespaces are labelled for Pod Security Admission
+`restricted`, so every pod crosses three independent checks. Each command
+below passes the layers before the one it demonstrates.
+
+| Layer | Owner | Refuses |
+|---|---|---|
+| 1. Pod Security Admission `restricted` | Kubernetes | root, capabilities, missing seccomp, privilege escalation |
+| 2. Kyverno `workload-baseline` | this repository | `:latest` or no tag, missing limits and requests |
+| 3. Kyverno `verify-sample-microservice-signature` | this repository | images not signed (with a signed SBOM) by our CI |
 
 ```bash
 export KUBECONFIG=~/.kube/kind-gitops-lab
 
-# 1. Baseline: a default nginx pod runs as root and has no limits -> refused
+# Layer 1: default nginx (root, no seccomp)
 kubectl -n dev run demo-nginx --image=nginx:1.27
+# -> violates PodSecurity "restricted:latest": runAsNonRoot != true, ...
 
-# 2. Signature: the old, unsigned image of our own service, with a compliant
-#    pod spec, so only the signature check can refuse it
-kubectl -n dev run demo-unsigned \
-  --image=ghcr.io/salaheddine-ai/sample-microservice@sha256:185e5f4de315178f204982f951e3548e6b69caf26910559c56eba0044f6244bc \
-  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000},
-    "containers":[{"name":"demo-unsigned",
-      "image":"ghcr.io/salaheddine-ai/sample-microservice@sha256:185e5f4de315178f204982f951e3548e6b69caf26910559c56eba0044f6244bc",
-      "securityContext":{"allowPrivilegeEscalation":false},
-      "resources":{"requests":{"cpu":"50m"},"limits":{"memory":"64Mi"}}}]}}'
+# Layer 2: compliant pod spec, but busybox:latest without limits
+kubectl -n dev run demo-latest --image=busybox:latest \
+  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"demo-latest","image":"busybox:latest","command":["sleep","3600"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}'
+# -> Policy workload-baseline failed: images must use a digest or an explicit tag
 
-# 3. The signed image from CI is admitted (it is what Argo CD runs)
-kubectl -n dev get pods -l app=sample-microservice
+# Layer 3: our own image, old unsigned digest, everything else compliant
+kubectl -n dev run demo-unsigned --image=ghcr.io/salaheddine-ai/sample-microservice@sha256:185e5f4de315178f204982f951e3548e6b69caf26910559c56eba0044f6244bc \
+  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"demo-unsigned","image":"ghcr.io/salaheddine-ai/sample-microservice@sha256:185e5f4de315178f204982f951e3548e6b69caf26910559c56eba0044f6244bc","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"resources":{"requests":{"cpu":"50m"},"limits":{"memory":"64Mi"}}}]}}'
+# -> Policy verify-sample-microservice-signature failed: image is not signed
+#    by the sample-microservice CI (ci.yml on main) ... no signatures found
 
-# Reports
-kubectl get policyreports -A
+# The signed image deployed by Argo CD keeps running
+kubectl -n dev get pods
+kubectl get policyreports -n dev
 ```
 
-Expected: (1) and (2) are denied with the policy messages; in Audit mode (2)
-is admitted and appears as `fail` in the PolicyReport of `dev`.
+Result recorded on 2026-12-21: all three refusals as above; running pods
+`pass` for both Kyverno policies.
