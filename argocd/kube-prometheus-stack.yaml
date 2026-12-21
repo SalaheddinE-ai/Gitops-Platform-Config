@@ -157,6 +157,22 @@ spec:
               cpu: 500m
               memory: 512Mi
 
+        # kind runs etcd, kube-controller-manager and kube-scheduler with
+        # their metrics bound to 127.0.0.1 inside the control-plane container,
+        # and kube-proxy's metrics on 127.0.0.1 of each node: Prometheus cannot
+        # reach them, which fired TargetDown and etcdInsufficientMembers
+        # permanently (false positives). Their scrape jobs and alert rules are
+        # turned off on this lab; a managed cluster (EKS) hides these
+        # components anyway. The API server, kubelet and node metrics remain.
+        kubeEtcd:
+          enabled: false
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeProxy:
+          enabled: false
+
         kubeStateMetrics:
           enabled: true
 
