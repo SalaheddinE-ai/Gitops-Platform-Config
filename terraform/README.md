@@ -6,7 +6,7 @@ Infrastructure as Code for the **bootstrap layer** of the platform: the parts th
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Infrastructure | **Terraform** | kind cluster, Argo CD (Helm), `grafana-admin` Secret, one root Application |
+| Infrastructure | **Terraform** | kind cluster, Argo CD (Helm), restored Sealed Secrets keys, one root Application (optionally the `grafana-admin` Secret and its namespace) |
 | Delivery | **Argo CD** | Everything under [`argocd/`](../argocd): applications, monitoring stack, dashboards |
 | Configuration | Kustomize / Helm | Manifest content |
 | CI | GitHub Actions | Tests, builds, image updates |
@@ -31,7 +31,7 @@ Two stages are needed because the Kubernetes and Helm providers cannot connect t
 
 ## Usage
 
-Prerequisites: Terraform ≥ 1.6, kind, Docker, Helm (to look up chart versions).
+Prerequisites: Terraform ≥ 1.7, kind, Docker, Helm (to look up chart versions).
 
 > **Running several kind clusters on one host (e.g. under WSL2)** requires higher inotify limits, otherwise the new node's systemd fails to start (`could not find a log line that matches "Reached target .*Multi-User System.*"`). The default `max_user_instances=128` was the root cause observed on this lab:
 >
@@ -53,21 +53,27 @@ cp terraform.tfvars.example terraform.tfvars   # set the chart versions
 terraform init && terraform validate
 terraform plan -out=tfplan && terraform apply tfplan
 
-KUBECONFIG=~/.kube/kind-gitops-tf kubectl -n argocd get pods
+KUBECONFIG=~/.kube/kind-gitops-lab kubectl -n argocd get pods
 terraform output -raw grafana_admin_password   # never commit or paste it
 ```
 
-Tear down (reverse order):
+Tear down: **destroy the cluster, not the bootstrap layer.**
 
 ```bash
-cd terraform/environments/local/02-bootstrap && terraform destroy
-cd ../01-cluster && terraform destroy
+cd terraform/environments/local/01-cluster && terraform destroy   # kind delete cluster: everything inside goes with it
+cd ../02-bootstrap && rm -f terraform.tfstate terraform.tfstate.backup   # this state described the deleted cluster
 ```
+
+Do **not** run `terraform destroy` in `02-bootstrap` on its own. Uninstalling Argo CD
+cascade-deletes the applications, including the Prometheus operator, before the
+`Prometheus` and `Alertmanager` objects are finalized. Their finalizer
+(`monitoring.coreos.com/status-cleanup`) can then never be removed and the
+namespace stays in `Terminating` (see [`docs/disaster-recovery.md`](../docs/disaster-recovery.md#troubleshooting)).
 
 ## State and secrets
 
 - State is local (`terraform.tfstate`) and **git-ignored**: it contains the generated Grafana password.
 - `terraform.tfvars` is git-ignored; only `*.tfvars.example` is versioned.
 - `.terraform.lock.hcl` **is** committed to pin provider versions.
-- The cluster gets its own kubeconfig file (`~/.kube/kind-gitops-tf`, mode 600) so `~/.kube/config` and the existing `gitops-lab` context are never modified.
+- The cluster gets its own kubeconfig file (`~/.kube/kind-gitops-lab`, mode 600); `~/.kube/config` is never modified. Use `export KUBECONFIG=~/.kube/kind-gitops-lab`.
 - Remote state (S3 + locking) is planned for the AWS phase only.

@@ -12,11 +12,13 @@ locals {
     : null
   )
 
-  # Backup file is a List returned by kubectl; the first item is the key Secret.
-  sealed_key = (
+  # Backup file is a List returned by kubectl. It holds every key the controller
+  # has generated (one per 30-day rotation), and a SealedSecret can only be
+  # decrypted by the key that sealed it, so all of them are restored.
+  sealed_keys = (
     var.sealed_secrets_key_file == null
-    ? null
-    : yamldecode(file(pathexpand(var.sealed_secrets_key_file))).items[0]
+    ? {}
+    : { for k in yamldecode(file(pathexpand(var.sealed_secrets_key_file))).items : k.metadata.name => k }
   )
 }
 
@@ -25,10 +27,10 @@ locals {
 # that the SealedSecrets stored in Git can be decrypted on a new cluster.
 
 resource "kubernetes_secret_v1" "sealed_secrets_key" {
-  count = var.sealed_secrets_key_file == null ? 0 : 1
+  for_each = local.sealed_keys
 
   metadata {
-    name      = "sealed-secrets-key-restored"
+    name      = each.key
     namespace = "kube-system"
     labels = {
       "sealedsecrets.bitnami.com/sealed-secrets-key" = "active"
@@ -40,8 +42,8 @@ resource "kubernetes_secret_v1" "sealed_secrets_key" {
 
   # Values in the backup are already base64-encoded.
   binary_data = {
-    "tls.crt" = local.sealed_key.data["tls.crt"]
-    "tls.key" = local.sealed_key.data["tls.key"]
+    "tls.crt" = each.value.data["tls.crt"]
+    "tls.key" = each.value.data["tls.key"]
   }
 }
 
@@ -75,7 +77,13 @@ resource "random_password" "grafana" {
   special = false
 }
 
-resource "kubernetes_namespace_v1" "monitoring" {
+# Only created when Terraform also creates the Grafana Secret. By default the
+# namespace belongs to Argo CD (kube-prometheus-stack, CreateNamespace=true):
+# a namespace with two owners was deleted by "terraform destroy" while Argo CD
+# still had objects in it, and stayed stuck in Terminating.
+resource "kubernetes_namespace_v1" "monitoring_for_grafana_secret" {
+  count = var.create_grafana_secret ? 1 : 0
+
   metadata {
     name = var.monitoring_namespace
     labels = {
@@ -89,7 +97,7 @@ resource "kubernetes_secret_v1" "grafana_admin" {
 
   metadata {
     name      = "grafana-admin"
-    namespace = kubernetes_namespace_v1.monitoring.metadata[0].name
+    namespace = kubernetes_namespace_v1.monitoring_for_grafana_secret[0].metadata[0].name
     labels = {
       "app.kubernetes.io/managed-by" = "terraform"
     }

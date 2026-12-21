@@ -60,14 +60,68 @@ Rules: never commit this file, never send it, keep an additional offline copy
    secrets, and the application in dev / staging / prod.
 4. **Verify**:
    ```bash
-   export KUBECONFIG=~/.kube/kind-gitops-tf
+   export KUBECONFIG=~/.kube/kind-gitops-lab
    kubectl -n argocd get applications.argoproj.io
    kubectl -n monitoring get secret grafana-admin   # decrypted from Git
    kubectl -n prod get pods
    ```
 
+## Requirements
+
+- The restored cluster needs **the same capacity as the original**: 1 control plane
+  and 2 workers. The full platform on a single node used about 3.5 GB of RAM and
+  250 % CPU, and the API server, controller-manager and Prometheus operator
+  restarted in a loop.
+- Do not run a second full cluster next to the first one on the lab laptop
+  (WSL limited to 10 GB). Rebuild in place instead.
+- Take a fresh key backup just before the drill: the backup holds every key,
+  and Terraform restores all of them.
+
+## Troubleshooting
+
+### `monitoring` namespace stuck in `Terminating`
+
+Cause: Argo CD was uninstalled (`terraform destroy` in `02-bootstrap`) while the
+monitoring stack was running. The Prometheus operator was deleted first, so the
+`monitoring.coreos.com/status-cleanup` finalizer on the `Prometheus` and
+`Alertmanager` objects can never be removed.
+
+```bash
+kubectl get ns monitoring -o jsonpath='{range .status.conditions[*]}{.type}: {.message}{"\n"}{end}'
+# Safe only because the operator that owns the finalizer no longer exists:
+for r in $(kubectl -n monitoring get prometheuses,alertmanagers -o name); do
+  kubectl -n monitoring patch "$r" --type merge -p '{"metadata":{"finalizers":[]}}'
+done
+```
+
+Prevention: tear down with `terraform destroy` in `01-cluster` only. The
+namespace is owned by Argo CD alone (`CreateNamespace=true`); Terraform creates
+it only when `create_grafana_secret = true`.
+
+### `no key could decrypt secret`
+
+Cause: the restored key was created after the Sealed Secrets controller started.
+The controller loads keys only at startup. This cannot happen on a new cluster
+(the keys are created before Argo CD), only when the key is restored into a
+running cluster.
+
+```bash
+kubectl -n kube-system rollout restart deploy/sealed-secrets-controller
+kubectl -n monitoring annotate sealedsecret grafana-admin retry="$(date +%s)" --overwrite
+```
+
+If the error remains, the backup does not contain the key that sealed the
+secret: take a new backup from the original cluster.
+
+### Argo CD sync stopped after 5 retries
+
+```bash
+kubectl -n argocd patch application <name> --type merge -p '{"operation":{"sync":{}}}'
+```
+
 ## Recovery drill log
 
 | Date | Scenario | Result | Measured RTO | Notes |
 |---|---|---|---|---|
-| _to be filled after the drill_ | Empty cluster → full platform | | | |
+| 2026-12-21 | Second single-node cluster next to `gitops-lab` | Partial: Argo CD rebuilt all 14 Applications and the restored key decrypted `grafana-admin`; the single node was then overloaded | n/a | Found the three issues in Troubleshooting; led to rebuilding in place with 3 nodes |
+| _to be filled_ | `gitops-lab` deleted → rebuilt by Terraform (3 nodes) | | | |
