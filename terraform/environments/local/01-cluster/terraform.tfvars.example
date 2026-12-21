@@ -1,8 +1,10 @@
 # Copy to terraform.tfvars and adjust. terraform.tfvars is git-ignored.
 
-# Separate test cluster: never point this at the existing gitops-lab cluster.
-cluster_name    = "gitops-tf"
-worker_count    = 0 # single node keeps RAM usage low next to gitops-lab
-kubeconfig_path = "~/.kube/kind-gitops-tf"
+# Primary platform cluster: 1 control plane + 2 workers, created only by Terraform.
+# Delete any cluster with the same name that was created by hand first:
+# if it exists, this module adopts it as-is instead of creating it.
+cluster_name    = "gitops-lab"
+worker_count    = 2 # the full platform does not fit on a single node (see docs/disaster-recovery.md)
+kubeconfig_path = "~/.kube/kind-gitops-lab"
 
 # node_image = "kindest/node:v1.37.0"

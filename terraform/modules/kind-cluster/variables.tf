@@ -35,3 +35,13 @@ variable "wait_timeout" {
   type        = string
   default     = "180s"
 }
+
+variable "registry_mirrors" {
+  description = <<-EOT
+    Pull-through caches, keyed by upstream registry (e.g. "quay.io" = "http://kind-cache-quay:5000").
+    Nodes try the mirror first and fall back to the upstream registry, so a stopped
+    cache only costs speed. Start the caches with scripts/registry-cache.sh.
+  EOT
+  type        = map(string)
+  default     = {}
+}

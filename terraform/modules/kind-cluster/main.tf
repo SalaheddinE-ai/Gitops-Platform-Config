@@ -16,12 +16,25 @@ locals {
     )
   }
 
+  # containerd reads per-registry hosts.toml files from this directory
+  # (same patch as the kind "local registry" guide).
+  mirror_patch = {
+    containerdConfigPatches = [
+      "[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"/etc/containerd/certs.d\""
+    ]
+  }
+
+  full_config = merge(local.kind_config, length(var.registry_mirrors) > 0 ? local.mirror_patch : {})
+
+  # One "registry=mirror" pair per line, consumed by the provisioner below.
+  mirror_lines = join("\n", [for r, m in var.registry_mirrors : "${r}=${m}"])
+
   config_path = "${path.root}/.generated/${var.cluster_name}-kind-config.yaml"
 }
 
 resource "local_file" "kind_config" {
   filename        = local.config_path
-  content         = yamlencode(local.kind_config)
+  content         = yamlencode(local.full_config)
   file_permission = "0644"
 }
 
@@ -49,6 +62,18 @@ resource "terraform_data" "cluster" {
           --wait "${var.wait_timeout}"
       fi
       chmod 600 "${pathexpand(var.kubeconfig_path)}"
+
+      # Point every node at the pull-through caches (no-op when none are set).
+      while IFS='=' read -r registry mirror; do
+        [ -n "$registry" ] || continue
+        for node in $(kind get nodes --name "${var.cluster_name}"); do
+          docker exec "$node" mkdir -p "/etc/containerd/certs.d/$registry"
+          printf '[host."%s"]\n  capabilities = ["pull", "resolve"]\n' "$mirror" \
+            | docker exec -i "$node" cp /dev/stdin "/etc/containerd/certs.d/$registry/hosts.toml"
+        done
+      done <<'MIRRORS'
+      ${local.mirror_lines}
+      MIRRORS
     EOT
   }
 
