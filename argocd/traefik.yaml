@@ -43,12 +43,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
-    retry:
-      limit: 10
-      backoff:
-        duration: 20s
-        factor: 2
-        maxDuration: 5m
     managedNamespaceMetadata:
       labels:
         # Opt-in to the sample-microservice NetworkPolicy (allow-approved-clients).

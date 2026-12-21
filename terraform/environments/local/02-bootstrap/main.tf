@@ -37,13 +37,3 @@ module "argocd_bootstrap" {
   create_grafana_secret     = var.create_grafana_secret
   sealed_secrets_key_file   = var.sealed_secrets_key_file
 }
-
-# The monitoring namespace now belongs to Argo CD. Forget it without deleting
-# it, so that an existing state does not destroy a live namespace.
-removed {
-  from = module.argocd_bootstrap.kubernetes_namespace_v1.monitoring
-
-  lifecycle {
-    destroy = false
-  }
-}

@@ -21,11 +21,5 @@ spec:
       # Never prune CRDs automatically: deleting one deletes every route.
       prune: false
       selfHeal: true
-    retry:
-      limit: 10
-      backoff:
-        duration: 20s
-        factor: 2
-        maxDuration: 5m
     syncOptions:
       - ServerSideApply=true
