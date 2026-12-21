@@ -40,6 +40,23 @@ Prerequisites: Terraform ≥ 1.7, kind, Docker, Helm (to look up chart versions)
 > printf 'fs.inotify.max_user_instances = 512\nfs.inotify.max_user_watches = 524288\n' | sudo tee /etc/sysctl.d/99-kind.conf
 > ```
 
+### Image cache (recommended)
+
+A new kind cluster has an empty image store, so every rebuild downloads all images
+again (about 3 GB). On the lab connection the Argo CD image alone took 8 minutes and
+the Helm `pre-install` hook timed out after 10 minutes. Start the pull-through caches
+once; their data lives in Docker volumes and survives cluster rebuilds:
+
+```bash
+./terraform/scripts/registry-cache.sh          # docker.io, quay.io, registry.k8s.io, ghcr.io, public.ecr.aws
+```
+
+The nodes try the cache first and fall back to the upstream registry, so the cluster
+still works when the caches are stopped. Check a cache hit with
+`docker logs kind-cache-quay | tail`.
+
+### Apply
+
 ```bash
 # Stage 1 – cluster
 cd terraform/environments/local/01-cluster
