@@ -1,0 +1,62 @@
+# Platform alerts that the kube-prometheus-stack default rules do not cover.
+# (Pod crash loops, node pressure, Prometheus and Alertmanager health are
+# already alerted on by the chart's default rules.)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gitops-platform
+  namespace: monitoring
+  labels:
+    release: monitoring
+    app.kubernetes.io/part-of: gitops-platform
+spec:
+  groups:
+    - name: platform.sample-microservice
+      rules:
+        - alert: SampleMicroserviceDown
+          expr: max by (namespace) (up{job="sample-microservice", namespace="prod"}) == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "sample-microservice is down in prod"
+            description: "Prometheus cannot scrape any sample-microservice pod in prod for 2 minutes."
+            runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#samplemicroservicedown
+        - alert: SampleMicroserviceDownNonProd
+          expr: max by (namespace) (up{job="sample-microservice", namespace!="prod"}) == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "sample-microservice is down in {{ $labels.namespace }}"
+            description: "Prometheus cannot scrape any sample-microservice pod in {{ $labels.namespace }} for 5 minutes."
+            runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#samplemicroservicedown
+
+    - name: platform.gitops
+      rules:
+        - alert: ArgoCDAppUnhealthy
+          expr: max by (name, health_status) (argocd_app_info{health_status!~"Healthy|Progressing"}) == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD application {{ $labels.name }} is {{ $labels.health_status }}"
+            description: "The application has not been Healthy for 10 minutes."
+            runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#argocdappunhealthy
+        - alert: ArgoCDAppOutOfSync
+          expr: max by (name) (argocd_app_info{sync_status="OutOfSync"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Argo CD application {{ $labels.name }} is OutOfSync"
+            description: "The cluster has differed from Git for 15 minutes (failed sync or manual change)."
+            runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/runbook-alerts.md#argocdappoutofsync
+        - alert: SealedSecretUnsealFailed
+          expr: sum by (namespace) (increase(sealed_secrets_controller_unseal_errors_total[10m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "A SealedSecret could not be decrypted in {{ $labels.namespace }}"
+            description: "The controller has no key for at least one SealedSecret (see docs/disaster-recovery.md, troubleshooting)."
+            runbook_url: https://github.com/SalaheddinE-ai/Gitops-Platform-Config/blob/main/docs/disaster-recovery.md#no-key-could-decrypt-secret

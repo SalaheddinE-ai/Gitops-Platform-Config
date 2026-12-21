@@ -1,0 +1,20 @@
+# Scrapes the Argo CD metrics services (argocd_app_info for the platform alerts).
+# Lives in "monitoring" because the platform AppProject cannot deploy to
+# "argocd"; the metrics services are enabled by Terraform (02-bootstrap).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: gitops-platform
+spec:
+  namespaceSelector:
+    matchNames:
+      - argocd
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: argocd
+  endpoints:
+    - port: http-metrics
+      interval: 30s

@@ -16,6 +16,7 @@ spec:
     - https://charts.jetstack.io
     - https://traefik.github.io/charts
     - https://bitnami.github.io/sealed-secrets
+    - https://grafana.github.io/helm-charts
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
