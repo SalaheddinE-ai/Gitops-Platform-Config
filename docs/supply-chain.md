@@ -60,6 +60,15 @@ policy therefore starts in **Audit**:
 3. Check that the running image passes (`kubectl -n dev get policyreports`).
 4. Switch `validationActions` to `[Deny]` and `failurePolicy` to `Fail`.
 
+Done on 2026-12-21: the signed image passed both checks (signature and SBOM
+attestation) in the PolicyReports, then the policy was enforced. The older,
+unsigned ReplicaSets still show `fail`: rolling back to them is now refused.
+
+**Fail-closed trade-off:** when GHCR or Sigstore does not answer in time
+(seen on the lab connection: `dial tcp ... i/o timeout`), the pod is refused
+and its controller retries. A deployment can be slower on a bad network; an
+unchecked image can never run.
+
 ## Lesson learned: the identity is case-sensitive
 
 The first signed image was refused in Audit with `expected SAN value to match

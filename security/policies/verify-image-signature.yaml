@@ -6,8 +6,8 @@
 # SalaheddinE-ai/sample-microservice". An image built anywhere else (a laptop,
 # a fork, another branch) has no such signature and is refused.
 #
-# Rollout: Audit first (violations only appear in PolicyReports), then Deny
-# once the running image is signed. See docs/supply-chain.md.
+# Rolled out in Audit first; enforced (Deny, fail-closed) once the running
+# image passed in every environment. See docs/supply-chain.md.
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
@@ -17,8 +17,10 @@ metadata:
     policies.kyverno.io/severity: high
 spec:
   validationActions:
-    - Audit
-  failurePolicy: Ignore
+    - Deny
+  # Fail closed: if GHCR or Sigstore cannot be reached, the pod is refused
+  # and retried by its controller, never admitted unchecked.
+  failurePolicy: Fail
   webhookConfiguration:
     # Signature checks call GHCR and Sigstore; the lab network is slow.
     timeoutSeconds: 30
