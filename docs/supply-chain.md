@@ -60,6 +60,14 @@ policy therefore starts in **Audit**:
 3. Check that the running image passes (`kubectl -n dev get policyreports`).
 4. Switch `validationActions` to `[Deny]` and `failurePolicy` to `Fail`.
 
+## Lesson learned: the identity is case-sensitive
+
+The first signed image was refused in Audit with `expected SAN value to match
+regex ".../sample-microservice/...", got ".../Sample-Microservice/..."`. The
+certificate carries the repository name exactly as GitHub stores it, while
+GHCR always lowercases image paths. The policy now uses the exact name. Audit
+mode caught it before it could block a deployment.
+
 ## Demo
 
 ```bash
