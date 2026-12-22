@@ -37,7 +37,7 @@ spec:
 
       containers:
         - name: sample-microservice
-          image: ghcr.io/salaheddine-ai/sample-microservice@sha256:b44c96faa09093ba5e66d476fb5cc62c4f684c6a583a88ff2d6111dace13e5df
+          image: ghcr.io/salaheddine-ai/sample-microservice@sha256:75b9e609ab2b55af4ff986e7a508d817cb1608ba0b3900db941f7e5dc0d79b59
           imagePullPolicy: Always
 
           # Environment shown on /dashboard: the namespace (dev, staging, prod)
