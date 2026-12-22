@@ -37,7 +37,7 @@ spec:
 
       containers:
         - name: sample-microservice
-          image: ghcr.io/salaheddine-ai/sample-microservice@sha256:75b9e609ab2b55af4ff986e7a508d817cb1608ba0b3900db941f7e5dc0d79b59
+          image: ghcr.io/salaheddine-ai/sample-microservice@sha256:57a8458fc248f6fc1f2d8596b90a7b084bec58b36397f85196d974efa30e4095
           imagePullPolicy: Always
 
           # Shown on /dashboard: environment (namespace) and the node running the pod
