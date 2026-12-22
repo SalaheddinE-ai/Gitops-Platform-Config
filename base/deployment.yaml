@@ -40,12 +40,16 @@ spec:
           image: ghcr.io/salaheddine-ai/sample-microservice@sha256:75b9e609ab2b55af4ff986e7a508d817cb1608ba0b3900db941f7e5dc0d79b59
           imagePullPolicy: Always
 
-          # Environment shown on /dashboard: the namespace (dev, staging, prod)
+          # Shown on /dashboard: environment (namespace) and the node running the pod
           env:
             - name: POD_NAMESPACE
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
 
           ports:
             - name: http
